@@ -1,0 +1,8 @@
+﻿__pycache__/
+*.pyc
+.venv/
+node_modules/
+_work/
+_stills/
+*.tmp.mp4
+*.frame.jpg
