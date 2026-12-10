@@ -60,7 +60,11 @@ def main():
     ap.add_argument("--title", default="", help="封面标题，留空则从逐字稿自动提炼")
     ap.add_argument("--sub", default="", help="封面副标题，留空自动生成")
     ap.add_argument("--pill", default="", help="封面左上角小标签")
-    ap.add_argument("--cover-mode", default="card", choices=["card", "overlay"], help="封面模式")
+    ap.add_argument("--cover-mode", default="type", choices=["type", "card", "overlay"],
+                    help="封面模式：type 排版知识卡（默认，无人物）/ card 圆形人物 / overlay 满幅图")
+    ap.add_argument("--cover-chips", default="", help="封面关键词胶囊，逗号分隔（建议从脚本提炼 3 个）")
+    ap.add_argument("--brand", default="", help="封面底部品牌名")
+    ap.add_argument("--episode", default="EP.01", help="封面右上角期号")
     ap.add_argument("--cover-layout", default="corner", choices=["corner", "fullbody", "classic"], help="封面排布：corner 圆窗右下 / fullbody 半身贴底 / classic 居中圆")
     ap.add_argument("--cover-open", type=float, default=0.9, help="封面作为片头停留秒数，0=不插")
     ap.add_argument("--work", default=None, help="工程目录，默认 <输出目录>/_project")
@@ -149,6 +153,7 @@ def main():
         t_cover = time.time()
         run([sys.executable, str(SKILL / "cover" / "design.py"),
              "--mode", args.cover_mode, "--layout", args.cover_layout, "--talk", str(work / "talk.mp4"),
+             "--chips", args.cover_chips, "--brand", args.brand, "--episode", args.episode,
              "--script", str(work / "script.md"), "--title", args.title,
              "--sub", args.sub, "--pill", args.pill,
              "--out", str(cover), "--ffmpeg", FF], echo=True)
@@ -210,5 +215,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 

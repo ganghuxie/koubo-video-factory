@@ -283,7 +283,8 @@ def draw_overlay(base, title, sub, pill, out_path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["card", "overlay"], default="card")
+    ap.add_argument("--mode", choices=["type", "card", "overlay"], default="type",
+                    help="type 排版知识卡（默认，无人物）/ card 圆形人物 / overlay 满幅图")
     ap.add_argument("--layout", choices=["corner", "fullbody", "classic"], default="corner",
                     help="card 版式排布：corner 圆窗右下 / fullbody 半身贴底 / classic 居中圆")
     ap.add_argument("--talk", help="口播视频")
@@ -292,6 +293,9 @@ def main():
     ap.add_argument("--title", default="", help="指定标题，留空自动提炼")
     ap.add_argument("--sub", default="", help="副标题，留空自动生成")
     ap.add_argument("--pill", default="", help="左上角小标签")
+    ap.add_argument("--chips", default="", help="type 模式的关键词胶囊，逗号分隔（建议 3 个）")
+    ap.add_argument("--brand", default="", help="type 模式底部品牌名")
+    ap.add_argument("--episode", default="EP.01", help="type 模式右上角期号")
     ap.add_argument("--time", type=float, default=None, help="取帧秒数")
     ap.add_argument("--portrait-y", type=float, default=0.40, help="人像纵向取景中心 0~1")
     ap.add_argument("--portrait-side", type=float, default=0.72, help="人像取景框占画面宽度比例")
@@ -306,6 +310,17 @@ def main():
     title = args.title.strip()
     tlines = autotitle([title] if title else lines)
     sub = args.sub.strip() or (f"{len(lines)} 句话 · 一次讲清" if lines else "")
+
+    if args.mode == "type":
+        import sys as _sys
+        _sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import type_cover
+        chips = [c.strip() for c in args.chips.split(",") if c.strip()]
+        type_cover.render(lines=lines, title=args.title, sub=args.sub,
+                          pill=args.pill or "配镜避坑", chips=chips,
+                          episode=args.episode, brand=args.brand or "配镜避坑指南",
+                          out=args.out)
+        return
 
     if args.mode == "card":
         if not args.talk:
@@ -335,6 +350,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

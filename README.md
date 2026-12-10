@@ -9,37 +9,34 @@
 
 产物统一为：`成片.mp4`（1080×1920 / 30fps / h264+aac / -16 LUFS，**首帧即封面**）+ `成片.cover.jpg` + `成片.json`（每幕时间轴，方便回看和二次修改）。
 
-## 封面（默认自动做）
+## 封面（默认排版知识卡，无人物）
 
-不用传标题、不用单独出图。流水线会：
+不用传标题、不用单独出图。默认封面**不放口播人脸**，靠排版讲清内容：
 
-1. 从逐字稿里自动挑最有钩子的一句，压成 ≤9 字两行标题；
-2. 按片型自动排版：动效片 → 暖白卡片 + 双色标题 + 圆形人物（默认 `corner` 圆窗右下，也可 `fullbody` 半身贴底 / `classic` 居中圆）；图文片 → 满幅图 + 压暗渐变 + 标题；
-3. 把封面作为片头插进成片 0.9 秒（前补等长静音，音画不错位），平台抓首帧缩略图就是封面。
+- 顶部：栏目标签 + 期号
+- 线框眼镜主题符号（与片子同一套配色）
+- 双色大标题（墨蓝 + 专业青）+ 琥珀短线
+- 副标题 / 三个关键词胶囊（01 02 03）
+- 底部墨蓝色带：只放品牌名
 
-单独调封面：
+标题和副标题会自动从逐字稿提炼；**关键词胶囊建议由 agent 从脚本里提炼 3 个要点传进来**：
 
 ```bash
-python cover/design.py --mode card --talk 口播.mp4 --script 逐字稿.md --pill "配镜避坑" --out 封面.jpg
-python cover/design.py --mode overlay --image 首图.jpg --script 逐字稿.md --out 封面.jpg
-python cover/inject.py --video 成片.mp4 --cover 封面.jpg --out 成片_带封面.mp4 --seconds 0.9
+python stills/scripts/edit.py --script 脚本.md --images 图片目录 --output 输出/成片.mp4 \
+    --pill "配镜避坑" --title "千万别盲目选择超大框" \
+    --cover-chips "框型,鼻托,镜片" --brand "配镜避坑指南"
 ```
 
-想指定标题加 `--title`；换封面排布加 `--cover-layout fullbody|classic`；不要片头加 `--cover-open 0`；完全不要封面加 `--no-cover`。
+封面会自动作为片头插进成片 0.9 秒（前补等长静音，音画不错位），平台抓首帧就是封面。
 
-## 怎么用（发给 WorkBuddy / Claude Code / Codex）
+需要人物版本时才切回备选：
 
-把仓库链接、逐字稿、口播视频、空镜一起发过去，附上这段话：
+```bash
+python cover/design.py --mode card --talk 口播.mp4 --script 逐字稿.md --layout corner --out 封面.jpg
+python cover/design.py --mode overlay --image 首图.jpg --script 逐字稿.md --out 封面.jpg
+```
 
-> 请下载仓库里的完整 `koubo-video-factory`，打开 `SKILL.md`，按里面的流程执行。
-> 素材我放在这里：逐字稿 `<路径>`、口播视频 `<路径>`、空镜目录 `<路径>`。
-> 这次要 **动效口播片**（想要无真人口播的就说「图文口播片」）。
-> 口播原声保留，开头和结尾用口播人物，中间按我讲的内容配画面。
-> 封面标题用：`<标题原文>`；如果我给了标题就用原文，不要改写。
-> 返回 MP4、封面 JPG 和剪辑表。
-
-如果只给文案和图片（没有真人出镜），就说要 **图文口播片**，AI 会自动配音。
-
+`--cover-mode type|card|overlay`（默认 type）、`--cover-open 0` 不要片头、`--no-cover` 完全不要封面。
 ## 直接跑（本机命令行）
 
 ### 动效口播片：一条命令
@@ -114,5 +111,6 @@ set FFPROBE=D:\tools\ffprobe.exe
 ## License
 
 MIT。`motion/` 目录基于 [Capper-Zou](https://github.com/Capper-Zou) 的 koubo-studio 改造（已修复 Windows 无头浏览器启动、DevToolsActivePort、浏览器进程泄漏、字幕断句等问题）。
+
 
 

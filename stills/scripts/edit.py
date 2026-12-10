@@ -166,7 +166,11 @@ def main():
     ap.add_argument("--output", required=True)
     ap.add_argument("--title", default="", help="封面标题，留空则从逐字稿自动提炼")
     ap.add_argument("--pill", default="", help="封面左上角小标签")
-    ap.add_argument("--cover-mode", default="overlay", choices=["overlay", "card"], help="封面模式")
+    ap.add_argument("--cover-mode", default="type", choices=["type", "card", "overlay"],
+                    help="封面模式：type 排版知识卡（默认，无人物）/ card 圆形人物 / overlay 满幅图")
+    ap.add_argument("--cover-chips", default="", help="封面关键词胶囊，逗号分隔（建议 3 个）")
+    ap.add_argument("--brand", default="", help="封面底部品牌名")
+    ap.add_argument("--episode", default="EP.01", help="封面右上角期号")
     ap.add_argument("--cover-layout", default="corner", choices=["corner", "fullbody", "classic"], help="card 模式下的封面排布")
     ap.add_argument("--cover-open", type=float, default=0.9, help="封面作为片头停留秒数，0=不插")
     ap.add_argument("--no-cover", action="store_true", help="不出封面")
@@ -327,6 +331,7 @@ def main():
     if not args.no_cover:
         subprocess.run([sys.executable, str(SKILL / "cover" / "design.py"),
                         "--mode", args.cover_mode, "--layout", args.cover_layout, "--image", str(imgs[0]),
+                        "--chips", args.cover_chips, "--brand", args.brand, "--episode", args.episode,
                         "--script", str(Path(args.script)), "--title", args.title,
                         "--sub", args.sub, "--pill", args.pill,
                         "--out", str(cover), "--ffmpeg", FF], check=False)
@@ -353,5 +358,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 

@@ -88,32 +88,37 @@ python stills/scripts/make_clips.py        # 图片 → 3~5 秒空镜素材包
 
 ## 封面（默认就会做，不用手动加）
 
-两条流水线都会自动完成三件事：
+**默认封面是「排版知识卡」：不放口播人脸**，靠排版把内容说清楚。结构从上到下：
 
-1. **自动提炼标题**：从逐字稿里挑最有钩子的一句（有问号、有数字、有「千万别 / 其实 / 为什么」这类词加分），压成 ≤9 字的两行；
-2. **自动设计封面**：动效片用 `card` 模式，图文片用 `overlay` 模式（满幅图 + 压暗渐变 + 标题）。`card` 下有三种排布，默认 `corner`：
-   - `corner`：文字左上 + 圆形人像右下（和片里的圆窗呼应，最稳）
-   - `fullbody`：文字在上 + 半身像贴底（人物存在感最强，适合口播人设号）
-   - `classic`：文字在上 + 居中圆形人像（留白多，适合短标题）
-3. **自动放进视频**：封面作为片头停留 0.9 秒（前面补等长静音，音画不错位），平台抓首帧缩略图就是封面。
+1. 左上标签 pill + 右上期号 `EP.01`
+2. 线框眼镜（主题符号，纯线条，和片子同色板）
+3. 双色大标题（墨蓝 + 专业青，下方一道琥珀短线）
+4. 副标题（可选）
+5. 关键词胶囊 01/02/03（可选，建议 3 个）
+6. 底部墨蓝色带：只放品牌名（不放时长、不放「完整版见视频」这类引导语）
 
-产物：`成片.cover.jpg` + 首帧即封面的 `成片.mp4`。
+标题/副标题默认从逐字稿自动提炼；能提炼的信息有限时，**agent 应该主动补三个参数**：
 
-单独调封面时：
+- `--title`：封面主标题，取脚本里最有钩子的一句，或压成 ≤12 字的两行
+- `--cover-chips`：三个关键词，对应片子里讲的三个要点（如 `框型,鼻托,镜片`）
+- `--brand`：账号/门店名，放底部色带
+- `--sub`：一句价值承诺（可选，不传会自动找带「三件事/先看/记住」的句子）
+
+封面会自动作为片头插进成片 0.9 秒（前补等长静音，音画不错位），平台抓首帧就是封面。
+
+单独出封面：
 
 ```bash
-# 圆形人物卡片版（真人口播片）
-python cover/design.py --mode card --talk 口播.mp4 --script 逐字稿.md --pill "配镜避坑" --out 封面.jpg
+# 默认：排版知识卡（无人物）
+python cover/type_cover.py --script 逐字稿.md --sub "高度近视配镜，先看这 3 件事" \
+    --chips "框型,鼻托,镜片" --brand "配镜避坑指南" --out 封面.jpg
 
-# 满幅图片版（图文片 / 无人物）
+# 备选：圆形人物卡片 / 满幅图（需要人物时再用）
+python cover/design.py --mode card --talk 口播.mp4 --script 逐字稿.md --layout corner --out 封面.jpg
 python cover/design.py --mode overlay --image 首图.jpg --script 逐字稿.md --out 封面.jpg
-
-# 已有封面，只插片头（不想重渲染时）
-python cover/inject.py --video 成片.mp4 --cover 封面.jpg --out 成片_带封面.mp4 --seconds 0.9
 ```
 
-参数：`--title` 指定标题、`--sub` 副标题、`--layout corner|fullbody|classic` 换排布、`--time` 取帧秒数、`--portrait-y` / `--portrait-side` 调人像取景。
-不想带封面片头加 `--cover-open 0`；完全不要封面加 `--no-cover`。
+两条流水线都支持：`--cover-mode type|card|overlay`（默认 type）、`--cover-layout`、`--cover-chips`、`--brand`、`--episode`、`--cover-open`（默认 0.9s，0 不插片头）、`--no-cover`。
 ## 视觉规范（已固化，非必要不改）
 
 - 色板：暖白 `#F7F5F1` / 墨蓝 `#14304A` / 专业青 `#1F7A78` / 琥珀 `#BE8A2E`；换主题只动 `motion/assets/engine/style.css` 的 `:root`
@@ -152,10 +157,12 @@ koubo-video-factory/
 │   └── references/               plan_schema.md · design.md · pitfalls.md
 ├── stills/                       # 图文口播片
 │   └── scripts/                  edit.py（一键）· tts.mjs · make_clips.py · fetch_assets.mjs
-├── cover/                        # 封面：design.py（自动标题+两种版式）· inject.py（片头插入）
+├── cover/                        # 封面：type_cover.py（排版知识卡，默认）· design.py（人物/满幅备选）· inject.py（片头插入）
 ├── examples/                     # 示例逐字稿 + 动效 plan.json
 └── CHANGELOG.md
 ```
+
+
 
 
 
