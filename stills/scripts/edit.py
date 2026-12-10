@@ -195,7 +195,8 @@ def make_bgm(path, total, sr=48000):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--script", required=True, help="逐字稿 txt/md，一行一句")
-    ap.add_argument("--images", required=True, help="图片目录，或单张图片")
+    ap.add_argument("--images", default=None, help="图片目录，或单张图片（与 --clips 二选一）")
+    ap.add_argument("--clips", default=None, help="空镜视频目录，或单个视频（与 --images 二选一）；给了空镜就不用图片")
     ap.add_argument("--output", required=True)
     ap.add_argument("--title", default="", help="封面标题，留空则从逐字稿自动提炼")
     ap.add_argument("--pill", default="", help="封面左上角小标签")
@@ -263,32 +264,51 @@ def main():
     total = sum(s["dur"] for s in segs)
     print(f"[3/7] 口播 {sum(s['voice'] for s in segs):.1f}s → 成片约 {total:.1f}s")
 
-    # 4) 图片 → 镜头
-    src = Path(args.images)
-    if src.is_dir():
-        imgs = sorted([p for p in src.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")])
-    else:
-        imgs = [src]
-    if not imgs:
-        sys.exit("[错误] 图片目录里没有 jpg/png")
+    # 4) 素材 → 镜头（空镜视频优先；没有空镜才用图片推拉）
+    imgs = []
+    clip_pool = []
+    if args.clips:
+        cp = Path(args.clips)
+        clip_pool = sorted([x for x in cp.iterdir()
+                            if x.suffix.lower() in (".mp4", ".mov", ".m4v")]) if cp.is_dir() else [cp]
+    if not clip_pool and args.images:
+        src = Path(args.images)
+        imgs = sorted([x for x in src.iterdir()
+                       if x.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")]) if src.is_dir() else [src]
+    if not clip_pool and not imgs:
+        sys.exit("[错误] 给 --clips（空镜视频目录）或 --images（图片目录），至少一个")
+
     clips = []
     for i, s in enumerate(segs):
-        img = imgs[i % len(imgs)]
         frames = int(round(s["dur"] * FPS))
-        move = MOVES[i % len(MOVES)]
         c = clip_dir / f"clip{i + 1:02d}.mp4"
-        vf = (
-            f"crop=2*trunc(iw/2):2*trunc(ih*0.92/2):0:0,"
-            f"scale={W*2}:{H*2}:force_original_aspect_ratio=increase,"
-            f"crop={W*2}:{H*2}:(iw-{W*2})*0.5:(ih-{H*2})*0.5,"
-            f"zoompan={zoompan(move, frames)}:d={frames}:s={W}x{H}:fps={FPS},"
-            f"eq=contrast=1.05:saturation=1.06:brightness=0.012,vignette=PI/4.5,format=yuv420p"
-        )
-        run([FF, "-hide_banner", "-loglevel", "error", "-y", "-i", str(img), "-vf", vf,
-             "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "veryfast",
-             "-crf", "20", "-r", str(FPS), str(c)])
+        if clip_pool:
+            # 空镜视频：循环取用，裁到该句时长，统一 9:16
+            src_clip = clip_pool[i % len(clip_pool)]
+            vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                  f"setsar=1,fps={FPS},format=yuv420p")
+            run([FF, "-hide_banner", "-loglevel", "error", "-y",
+                 "-stream_loop", "-1", "-t", f"{s['dur']:.3f}", "-i", str(src_clip),
+                 "-vf", vf, "-frames:v", str(frames), "-an",
+                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS), str(c)])
+        else:
+            img = imgs[i % len(imgs)]
+            move = MOVES[i % len(MOVES)]
+            vf = (
+                f"crop=2*trunc(iw/2):2*trunc(ih*0.92/2):0:0,"
+                f"scale={W*2}:{H*2}:force_original_aspect_ratio=increase,"
+                f"crop={W*2}:{H*2}:(iw-{W*2})*0.5:(ih-{H*2})*0.5,"
+                f"zoompan={zoompan(move, frames)}:d={frames}:s={W}x{H}:fps={FPS},"
+                f"eq=contrast=1.05:saturation=1.06:brightness=0.012,vignette=PI/4.5,format=yuv420p"
+            )
+            run([FF, "-hide_banner", "-loglevel", "error", "-y", "-i", str(img), "-vf", vf,
+                 "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "veryfast",
+                 "-crf", "20", "-r", str(FPS), str(c)])
         clips.append(c)
-    print(f"[4/7] 镜头 {len(clips)} 条（{len(imgs)} 张图循环）")
+    if clip_pool:
+        print(f"[4/7] 镜头 {len(clips)} 段（{len(clip_pool)} 条空镜循环使用）")
+    else:
+        print(f"[4/7] 镜头 {len(clips)} 条（{len(imgs)} 张图循环）")
 
     # 5) 字幕
     events, cur = [], 0.0
@@ -362,12 +382,15 @@ def main():
     # 封面：默认从逐字稿提炼标题，设计好后作为片头插进成片
     cover = out.with_suffix(".cover.jpg")
     if not args.no_cover:
-        subprocess.run([sys.executable, str(SKILL / "cover" / "design.py"),
-                        "--mode", args.cover_mode, "--layout", args.cover_layout, "--image", str(imgs[0]),
-                        "--chips", args.cover_chips, "--brand", args.brand, "--episode", args.episode,
-                        "--script", str(Path(args.script)), "--title", args.title,
-                        "--sub", args.sub, "--pill", args.pill,
-                        "--out", str(cover), "--ffmpeg", FF], check=False)
+        cover_cmd = [sys.executable, str(SKILL / "cover" / "design.py"),
+                     "--mode", args.cover_mode, "--layout", args.cover_layout,
+                     "--chips", args.cover_chips, "--brand", args.brand, "--episode", args.episode,
+                     "--script", str(Path(args.script)), "--title", args.title,
+                     "--sub", args.sub, "--pill", args.pill,
+                     "--out", str(cover), "--ffmpeg", FF]
+        if imgs:
+            cover_cmd += ["--image", str(imgs[0])]
+        subprocess.run(cover_cmd, check=False)
         if args.cover_open > 0 and cover.exists():
             with_cover = out.with_suffix(".withcover.mp4")
             rc = subprocess.run([sys.executable, str(SKILL / "cover" / "inject.py"),
