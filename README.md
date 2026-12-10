@@ -1,6 +1,6 @@
 ﻿# 口播成片工厂 · koubo-video-factory
 
-**v1.2** ｜ 把「逐字稿 + 口播视频 + 空镜」变成能直接发的竖屏成片，两种片型可选：
+**v1.4** ｜ 把「逐字稿 + 口播视频 + 空镜」变成能直接发的竖屏成片，两种片型可选：
 
 | 片型 | 长相 | 输入 | 出片耗时 |
 |---|---|---|---|
@@ -96,6 +96,8 @@ set FFPROBE=D:\tools\ffprobe.exe
 
 ## 版本
 
+- **v1.4**：封面改为默认「排版知识卡」（无人物），底部只留品牌名，去掉时长/引导语；新增 `--cover-chips` / `--brand` / `--episode`。
+- **v1.3**：封面人像取景修正、标题不再被切断、`card` 三种排布（corner / fullbody / classic）。
 - **v1.2**：新增封面模块（自动提炼标题 + 自动排版 + 作为片头插进成片）；修复 BOM、人像取景。
 - **v1.1**：动效片一键入口；浏览器进程泄漏/卡死修复；BOM 导致字幕出方块修复；默认走自动剪辑表，知识卡动效改为可选升级。
 - v1.0：动效口播片 + 图文口播片两条流水线、通用封面、示例。
@@ -111,6 +113,7 @@ set FFPROBE=D:\tools\ffprobe.exe
 ## License
 
 MIT。`motion/` 目录基于 [Capper-Zou](https://github.com/Capper-Zou) 的 koubo-studio 改造（已修复 Windows 无头浏览器启动、DevToolsActivePort、浏览器进程泄漏、字幕断句等问题）。
+
 
 
 
