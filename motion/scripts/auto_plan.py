@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+﻿#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """auto_plan.py — 兜底方案：没有余力设计卡片时，自动生成 talk / b-roll 版 plan.json
 
@@ -43,7 +43,7 @@ def main():
     if "--max-chars" in sys.argv:
         max_chars = int(sys.argv[sys.argv.index("--max-chars") + 1])
 
-    script = (proj / "script.md").read_text(encoding="utf-8")
+    script = (proj / "script.md").read_text(encoding="utf-8-sig")
     lines = [l.strip() for l in script.splitlines() if l.strip() and not l.strip().startswith("#")]
     if not lines:
         sys.exit("[错误] script.md 是空的")
@@ -93,3 +93,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

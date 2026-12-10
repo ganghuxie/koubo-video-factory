@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+﻿#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """edit.py — 图文口播片（Photo Talk）自动成片
 
@@ -164,7 +164,11 @@ def main():
     ap.add_argument("--script", required=True, help="逐字稿 txt/md，一行一句")
     ap.add_argument("--images", required=True, help="图片目录，或单张图片")
     ap.add_argument("--output", required=True)
-    ap.add_argument("--title", default="", help="封面标题，留空不出封面")
+    ap.add_argument("--title", default="", help="封面标题，留空则从逐字稿自动提炼")
+    ap.add_argument("--pill", default="", help="封面左上角小标签")
+    ap.add_argument("--cover-mode", default="overlay", choices=["overlay", "card"], help="封面版式")
+    ap.add_argument("--cover-open", type=float, default=0.9, help="封面作为片头停留秒数，0=不插")
+    ap.add_argument("--no-cover", action="store_true", help="不出封面")
     ap.add_argument("--sub", default="", help="封面副标题")
     ap.add_argument("--cover-time", type=float, default=None, help="封面取第几张图（从 0 开始）")
     ap.add_argument("--voice-rate", default="7", help="TTS 语速 5慢/7正常/9快")
@@ -189,7 +193,7 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
 
     # 1) 逐字稿 → 句子
-    script = Path(args.script).read_text(encoding="utf-8")
+    script = Path(args.script).read_text(encoding="utf-8-sig")
     lines = split_script(script)
     if not lines:
         sys.exit("[错误] 逐字稿是空的")
@@ -317,13 +321,26 @@ def main():
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)], cwd=str(work))
     tmp.replace(out)
 
-    if args.title:
-        # 图文片没有口播画面，封面用「第一张图 + 标题」
-        subprocess.run([sys.executable, str(SKILL / "common" / "make_cover.py"),
-                        "--image", str(imgs[0]), "--title", args.title,
-                        "--sub", args.sub, "--out", str(out.with_suffix(".cover.jpg")),
-                        "--ffmpeg", FF], check=False)
-        print(f"      封面 → {out.with_suffix('.cover.jpg')}")
+    # 封面：默认从逐字稿提炼标题，设计好后作为片头插进成片
+    cover = out.with_suffix(".cover.jpg")
+    if not args.no_cover:
+        subprocess.run([sys.executable, str(SKILL / "cover" / "design.py"),
+                        "--mode", args.cover_mode, "--image", str(imgs[0]),
+                        "--script", str(Path(args.script)), "--title", args.title,
+                        "--sub", args.sub, "--pill", args.pill,
+                        "--out", str(cover), "--ffmpeg", FF], check=False)
+        if args.cover_open > 0 and cover.exists():
+            with_cover = out.with_suffix(".withcover.mp4")
+            rc = subprocess.run([sys.executable, str(SKILL / "cover" / "inject.py"),
+                                 "--video", str(out), "--cover", str(cover),
+                                 "--out", str(with_cover), "--seconds", str(args.cover_open),
+                                 "--ffmpeg", FF], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace")
+            if rc.returncode == 0:
+                with_cover.replace(out)
+            else:
+                print("      [warn] 片头封面注入失败，保留无片头版本：" + (rc.stderr or "")[-300:])
+        print(f"      封面 → {cover}")
 
     stats = {"video": str(out), "duration": round(duration(FF, out), 2),
              "scenes": [{"no": s["id"], "text": s["text"], "voice_seconds": round(s["voice"], 2)} for s in segs],
@@ -335,3 +352,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

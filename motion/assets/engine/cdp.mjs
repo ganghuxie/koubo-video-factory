@@ -81,17 +81,23 @@ class CDP {
 export async function openPage({ url, width = 1080, height = 1920, timeout = 90000, transparent = false }) {
   const exe = findBrowser();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'koubo-prof-'));
-  const DEBUG_PORT = Number(process.env.KOUBO_DEBUG_PORT || 9333);
+  // 每次运行用独立端口，避免上一轮残留的浏览器把新任务拖死
+  const DEBUG_PORT = Number(process.env.KOUBO_DEBUG_PORT || (9300 + (process.pid % 500)));
+  const FALLBACK_PORT = Number(process.env.KOUBO_FALLBACK_PORT || 9333);
 
-  // 优先复用已在运行的浏览器（沙箱环境下子进程自启浏览器会被 mojo 管道拦截）
-  let reuse = false;
-  try {
-    const v = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`)).json();
-    if (v && v.webSocketDebuggerUrl) reuse = true;
-  } catch (e) { /* 没有在跑的浏览器，自己起 */ }
+  async function probe(port) {
+    try {
+      const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+      return v && v.webSocketDebuggerUrl ? String(port) : null;
+    } catch (e) { return null; }
+  }
 
+  // 1) 本进程内第二次 openPage 会直接复用第一次起的浏览器；否则起一个干净的
+  let port = await probe(DEBUG_PORT);
+  let reuse = !!port;
   let proc = null;
-  if (!reuse) {
+
+  if (!port) {
     proc = spawn(exe, [
       '--headless=new', '--remote-debugging-port=' + DEBUG_PORT, '--user-data-dir=' + profile,
       '--allow-file-access-from-files', '--hide-scrollbars', '--mute-audio',
@@ -103,18 +109,22 @@ export async function openPage({ url, width = 1080, height = 1920, timeout = 900
       `--window-size=${width},${height}`,
       'about:blank'
     ], { stdio: 'ignore', windowsHide: true });
-  }
 
-  // Windows/Edge 上 DevToolsActivePort 可能不写入临时 profile，改为直接探测调试端口
-  let port = reuse ? String(DEBUG_PORT) : null;
-  for (let i = 0; i < 300 && !port; i++) {
-    try {
-      const v = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`)).json();
-      if (v && v.webSocketDebuggerUrl) port = String(DEBUG_PORT);
-    } catch (e) { /* 端口还没起来 */ }
-    if (!port) await sleep(100);
+    // 2) 等端口。Windows/Edge 上 DevToolsActivePort 可能不落盘，直接探 HTTP 端口
+    for (let i = 0; i < 200 && !port; i++) {
+      port = await probe(DEBUG_PORT);
+      if (!port) await sleep(100);
+    }
+
+    // 3) 起不来（受限环境会拦截浏览器子进程）就退回复用外部已启动的浏览器
+    if (!port) {
+      try { proc.kill(); } catch (e) { }
+      port = await probe(FALLBACK_PORT);
+      reuse = !!port;
+      proc = null;
+    }
   }
-  if (!port) { if (proc) proc.kill(); throw new Error('浏览器未能启动调试端口'); }
+  if (!port) throw new Error('浏览器未能启动调试端口：可在外部先启动 Edge/Chrome（--remote-debugging-port=9333）后重试，或设置 BROWSER_EXE');
 
   let target = null;
   if (reuse) {
@@ -135,7 +145,7 @@ export async function openPage({ url, width = 1080, height = 1920, timeout = 900
     } catch (e) { /* 端口还没起来 */ }
     if (!target) await sleep(100);
   }
-  if (!target) { if (proc) proc.kill(); throw new Error('未找到可用的页面 target'); }
+  if (!target) { try { proc.kill(); } catch (e) { } throw new Error('未找到可用的页面 target'); }
 
   const cdp = await CDP.connect(target.webSocketDebuggerUrl);
   await cdp.send('Page.enable');
@@ -154,9 +164,18 @@ export async function openPage({ url, width = 1080, height = 1920, timeout = 900
     cdp,
     close() {
       try { cdp.ws.close(); } catch (e) { }
-      // 复用外部浏览器时只关这个标签页，不杀浏览器
-      if (reuse && target.id) fetch(`http://127.0.0.1:${port}/json/close/${target.id}`).catch(() => { });
-      else if (proc) { try { proc.kill(); } catch (e) { } }
+      // 复用外部浏览器时只关这个标签页；自己起的浏览器整棵进程树一起收掉，别留孤儿
+      if (reuse && target.id) {
+        fetch(`http://127.0.0.1:${port}/json/close/${target.id}`).catch(() => { });
+      } else if (proc) {
+        try {
+          if (process.platform === 'win32') {
+            spawn('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+          } else {
+            proc.kill();
+          }
+        } catch (e) { }
+      }
     }
   };
 }
