@@ -28,6 +28,15 @@ HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent.parent
 DEFAULT_FF = r"C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Lib\site-packages\imageio_ffmpeg\binaries\ffmpeg-win-x86_64-v9.0.2.exe"
 PUNCT = "，。！？；：、,.!?;:…—"
+DANGLING = set("不的得地和与把被在是就都也还又很更最了着过吗呢吧啊呀嘛")
+# 常见双字词（切在词中间会显得很蠢，例如「选/择」「舒/服」）
+KEEP_TOGETHER = set("""
+选择 决定 舒服 度数 瞳距 镜片 镜框 边缘 切削 鼻梁 下滑 验光 中心 佩戴 重量 压力
+材料 材质 价格 预算 孩子 家长 门店 顾客 服务 专业 建议 方案 检查 测量 调整 更换
+时间 习惯 长期 短期 影响 效果 问题 原因 办法 步骤 细节 关键 重点 标准 范围 距离
+注意 千万 盲目 其实 结果 真相 反而 一定 好看 舒适 轻薄 稳定 清晰 疲劳 头晕 干涩
+近视 远视 散光 老花 屈光 矫正 配镜 选框 试戴 加工 磨边 装配 取镜 复查 建档
+""".split())
 
 
 # ---------------- 基础工具 ----------------
@@ -62,7 +71,7 @@ def duration(ff, path):
 
 
 def split_cues(text, maxlen=13):
-    """按标点优先切字幕，单条 ≤ maxlen 字"""
+    """按标点优先切字幕；不得把词组切断"""
     cues, i, n = [], 0, len(text)
     while i < n:
         hard = min(n, i + maxlen)
@@ -70,17 +79,41 @@ def split_cues(text, maxlen=13):
         for j in range(i + 1, hard + 1):
             if text[j - 1] in PUNCT:
                 cut = j
-        end = cut if cut > i else hard
-        if end < n and cut <= i:  # 避免把词切两半：往回找一个标点
-            for j in range(end, i + 4, -1):
-                if text[j - 1] in PUNCT:
-                    end = j
+        if cut > i:
+            end = cut
+        else:
+            end = hard
+            while end > i + 3:
+                a = text[end - 1]
+                b = text[end] if end < n else ""
+                if a in DANGLING:
+                    end -= 1
+                    continue
+                if a == "不" and end + 1 < n and b == text[end - 2]:
+                    end -= 1
+                    continue
+                break
+            # 切点落在双字词中间就往回挪（最多挪 2 个字）
+            for _ in range(2):
+                if end > i + 2 and end < n and (text[end - 1] + text[end]) in KEEP_TOGETHER:
+                    end -= 1
+                else:
                     break
+            if end <= i + 1:
+                end = hard
         seg = text[i:end].strip()
         if seg:
             cues.append(seg)
         i = end
-    return cues
+
+    # 以虚词结尾的与下一条合并
+    merged = []
+    for c in cues:
+        if merged and merged[-1].rstrip()[-1:] in DANGLING and len(merged[-1]) + len(c) <= maxlen + 2:
+            merged[-1] += c
+        else:
+            merged.append(c)
+    return merged
 
 
 def split_script(text):

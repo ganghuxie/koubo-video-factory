@@ -18,6 +18,16 @@ import math
 import array
 
 PUNCT = "，。！？；：、,.!?;:…—"
+# 断在这里会让字幕「断词」的虚词/语气词
+DANGLING = set("不的得地和与把被在是就都也还又很更最了着过吗呢吧啊呀嘛")
+# 常见双字词（切在词中间会显得很蠢，例如「选/择」「舒/服」）
+KEEP_TOGETHER = set("""
+选择 决定 舒服 度数 瞳距 镜片 镜框 边缘 切削 鼻梁 下滑 验光 中心 佩戴 重量 压力
+材料 材质 价格 预算 孩子 家长 门店 顾客 服务 专业 建议 方案 检查 测量 调整 更换
+时间 习惯 长期 短期 影响 效果 问题 原因 办法 步骤 细节 关键 重点 标准 范围 距离
+注意 千万 盲目 其实 结果 真相 反而 一定 好看 舒适 轻薄 稳定 清晰 疲劳 头晕 干涩
+近视 远视 散光 老花 屈光 矫正 配镜 选框 试戴 加工 磨边 装配 取镜 复查 建档
+""".split())
 PAUSE_MIN = 0.22      # 小于这个间隔视为同一句
 SPEECH_MIN = 0.12     # 短于这个的噪音段丢弃
 CUE_MAX = 13          # 单条字幕最大字数
@@ -92,6 +102,7 @@ def char_weight(ch):
 
 
 def split_cues(text, maxlen=CUE_MAX):
+    """切字幕：优先在标点处断；不得把词组切断（避免「舒不 / 舒服」这种）"""
     cues = []
     i, n = 0, len(text)
     while i < n:
@@ -108,20 +119,31 @@ def split_cues(text, maxlen=CUE_MAX):
             end = cut
         else:
             end = hard
-            while end < n and end > i + 2:
-                a, b = text[end - 1], text[end]
-                if a.isascii() and b.isascii() and not a.isspace() and not b.isspace():
+            # 不要把词切断：切点前一个字是虚词 / 叠词中间，就往回退
+            while end > i + 3:
+                a = text[end - 1]
+                b = text[end] if end < n else ""
+                if a in DANGLING:
+                    end -= 1
+                    continue
+                if a == "不" and end + 1 < n and text[end - 1] == "不" and b == text[end - 2]:
+                    end -= 1
+                    continue
+                break
+            # 切点落在双字词中间就往回挪（最多挪 2 个字）
+            for _ in range(2):
+                if end > i + 2 and end < n and (text[end - 1] + text[end]) in KEEP_TOGETHER:
                     end -= 1
                 else:
                     break
-            if end <= i:
+            if end <= i + 1:
                 end = hard
         seg = text[i:end].strip()
         if seg:
             cues.append((i, end, seg))
         i = end
 
-    # 纯标点的碎片并入上一条，避免出现只显示「。」的字幕
+    # 纯标点碎片并入上一条
     cleaned = []
     for (a, b, seg) in cues:
         if cleaned and all(c in PUNCT or c.isspace() for c in seg):
@@ -129,7 +151,18 @@ def split_cues(text, maxlen=CUE_MAX):
             cleaned[-1] = (pa, b, ps + seg)
         else:
             cleaned.append((a, b, seg))
-    return cleaned
+
+    # 以虚词结尾的碎片与下一条合并（宁可长一点，也不要断词）
+    merged = []
+    for c in cleaned:
+        if merged:
+            prev = merged[-1]
+            tail = prev[2].rstrip()[-1:] if prev[2].rstrip() else ""
+            if tail in DANGLING and len(prev[2]) + len(c[2]) <= maxlen + 2:
+                merged[-1] = (prev[0], c[1], prev[2] + c[2])
+                continue
+        merged.append(c)
+    return merged
 
 
 def char_times(text, runs):
@@ -282,6 +315,18 @@ def main():
             else:
                 merged.append(p)
         pieces = merged
+
+        # 兜底：以虚词结尾、且下一片能接上时，合并（防止在词中间断字幕）
+        fixed = []
+        for pg in pieces:
+            if fixed:
+                pv = fixed[-1]
+                tail = texts[i][pv[1] - 1:pv[1]]
+                if tail in DANGLING and (pg[1] - pv[0]) <= CUE_MAX + 2:
+                    fixed[-1] = (pv[0], pg[1])
+                    continue
+            fixed.append(pg)
+        pieces = fixed
 
         for (gs, ge) in pieces:
             zh = texts[i][gs - a:ge - a].strip()
