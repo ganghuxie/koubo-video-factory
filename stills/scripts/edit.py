@@ -166,7 +166,8 @@ def main():
     ap.add_argument("--output", required=True)
     ap.add_argument("--title", default="", help="封面标题，留空则从逐字稿自动提炼")
     ap.add_argument("--pill", default="", help="封面左上角小标签")
-    ap.add_argument("--cover-mode", default="overlay", choices=["overlay", "card"], help="封面版式")
+    ap.add_argument("--cover-mode", default="overlay", choices=["overlay", "card"], help="封面模式")
+    ap.add_argument("--cover-layout", default="corner", choices=["corner", "fullbody", "classic"], help="card 模式下的封面排布")
     ap.add_argument("--cover-open", type=float, default=0.9, help="封面作为片头停留秒数，0=不插")
     ap.add_argument("--no-cover", action="store_true", help="不出封面")
     ap.add_argument("--sub", default="", help="封面副标题")
@@ -325,7 +326,7 @@ def main():
     cover = out.with_suffix(".cover.jpg")
     if not args.no_cover:
         subprocess.run([sys.executable, str(SKILL / "cover" / "design.py"),
-                        "--mode", args.cover_mode, "--image", str(imgs[0]),
+                        "--mode", args.cover_mode, "--layout", args.cover_layout, "--image", str(imgs[0]),
                         "--script", str(Path(args.script)), "--title", args.title,
                         "--sub", args.sub, "--pill", args.pill,
                         "--out", str(cover), "--ffmpeg", FF], check=False)
@@ -352,4 +353,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

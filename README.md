@@ -14,7 +14,7 @@
 不用传标题、不用单独出图。流水线会：
 
 1. 从逐字稿里自动挑最有钩子的一句，压成 ≤9 字两行标题；
-2. 按片型自动排版：动效片 → 暖白卡片 + 双色标题 + 圆形人物；图文片 → 满幅图 + 压暗渐变 + 标题；
+2. 按片型自动排版：动效片 → 暖白卡片 + 双色标题 + 圆形人物（默认 `corner` 圆窗右下，也可 `fullbody` 半身贴底 / `classic` 居中圆）；图文片 → 满幅图 + 压暗渐变 + 标题；
 3. 把封面作为片头插进成片 0.9 秒（前补等长静音，音画不错位），平台抓首帧缩略图就是封面。
 
 单独调封面：
@@ -25,7 +25,7 @@ python cover/design.py --mode overlay --image 首图.jpg --script 逐字稿.md -
 python cover/inject.py --video 成片.mp4 --cover 封面.jpg --out 成片_带封面.mp4 --seconds 0.9
 ```
 
-想指定标题加 `--title`；不要片头加 `--cover-open 0`；完全不要封面加 `--no-cover`。
+想指定标题加 `--title`；换封面排布加 `--cover-layout fullbody|classic`；不要片头加 `--cover-open 0`；完全不要封面加 `--no-cover`。
 
 ## 怎么用（发给 WorkBuddy / Claude Code / Codex）
 
@@ -114,4 +114,5 @@ set FFPROBE=D:\tools\ffprobe.exe
 ## License
 
 MIT。`motion/` 目录基于 [Capper-Zou](https://github.com/Capper-Zou) 的 koubo-studio 改造（已修复 Windows 无头浏览器启动、DevToolsActivePort、浏览器进程泄漏、字幕断句等问题）。
+
 

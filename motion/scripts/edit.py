@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+﻿#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """edit.py — 动效口播片（Motion Talk）一键成片
 
@@ -60,7 +60,8 @@ def main():
     ap.add_argument("--title", default="", help="封面标题，留空则从逐字稿自动提炼")
     ap.add_argument("--sub", default="", help="封面副标题，留空自动生成")
     ap.add_argument("--pill", default="", help="封面左上角小标签")
-    ap.add_argument("--cover-mode", default="card", choices=["card", "overlay"], help="封面版式")
+    ap.add_argument("--cover-mode", default="card", choices=["card", "overlay"], help="封面模式")
+    ap.add_argument("--cover-layout", default="corner", choices=["corner", "fullbody", "classic"], help="封面排布：corner 圆窗右下 / fullbody 半身贴底 / classic 居中圆")
     ap.add_argument("--cover-open", type=float, default=0.9, help="封面作为片头停留秒数，0=不插")
     ap.add_argument("--work", default=None, help="工程目录，默认 <输出目录>/_project")
     ap.add_argument("--keep-work", action="store_true", help="保留工程目录里的中间文件")
@@ -147,7 +148,7 @@ def main():
     if not args.no_cover:
         t_cover = time.time()
         run([sys.executable, str(SKILL / "cover" / "design.py"),
-             "--mode", args.cover_mode, "--talk", str(work / "talk.mp4"),
+             "--mode", args.cover_mode, "--layout", args.cover_layout, "--talk", str(work / "talk.mp4"),
              "--script", str(work / "script.md"), "--title", args.title,
              "--sub", args.sub, "--pill", args.pill,
              "--out", str(cover), "--ffmpeg", FF], echo=True)
@@ -209,4 +210,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

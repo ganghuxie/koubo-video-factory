@@ -91,7 +91,10 @@ python stills/scripts/make_clips.py        # 图片 → 3~5 秒空镜素材包
 两条流水线都会自动完成三件事：
 
 1. **自动提炼标题**：从逐字稿里挑最有钩子的一句（有问号、有数字、有「千万别 / 其实 / 为什么」这类词加分），压成 ≤9 字的两行；
-2. **自动设计封面**：动效片用 `card` 版式（暖白卡片 + 双色标题 + 琥珀短线 + 圆形人物），图文片用 `overlay` 版式（满幅图 + 压暗渐变 + 标题）；
+2. **自动设计封面**：动效片用 `card` 模式，图文片用 `overlay` 模式（满幅图 + 压暗渐变 + 标题）。`card` 下有三种排布，默认 `corner`：
+   - `corner`：文字左上 + 圆形人像右下（和片里的圆窗呼应，最稳）
+   - `fullbody`：文字在上 + 半身像贴底（人物存在感最强，适合口播人设号）
+   - `classic`：文字在上 + 居中圆形人像（留白多，适合短标题）
 3. **自动放进视频**：封面作为片头停留 0.9 秒（前面补等长静音，音画不错位），平台抓首帧缩略图就是封面。
 
 产物：`成片.cover.jpg` + 首帧即封面的 `成片.mp4`。
@@ -109,7 +112,7 @@ python cover/design.py --mode overlay --image 首图.jpg --script 逐字稿.md -
 python cover/inject.py --video 成片.mp4 --cover 封面.jpg --out 成片_带封面.mp4 --seconds 0.9
 ```
 
-参数：`--title` 指定标题、`--sub` 副标题、`--time` 取帧秒数、`--portrait-y` / `--portrait-side` 调人像取景。
+参数：`--title` 指定标题、`--sub` 副标题、`--layout corner|fullbody|classic` 换排布、`--time` 取帧秒数、`--portrait-y` / `--portrait-side` 调人像取景。
 不想带封面片头加 `--cover-open 0`；完全不要封面加 `--no-cover`。
 ## 视觉规范（已固化，非必要不改）
 
@@ -153,6 +156,7 @@ koubo-video-factory/
 ├── examples/                     # 示例逐字稿 + 动效 plan.json
 └── CHANGELOG.md
 ```
+
 
 
 
